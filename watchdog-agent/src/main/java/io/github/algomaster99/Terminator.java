@@ -36,6 +36,8 @@ public class Terminator {
         verifyJdk();
         ProxyRegenerator.openGenerator(inst);
         SpeciesRegenerator.openGenerator(inst);
+        // Before the transformer below is added, so that it does not check the interceptor's own classes.
+        HiddenClassInterceptor.install(inst);
 
         inst.addTransformer(new ClassFileTransformer() {
             @Override
@@ -50,6 +52,18 @@ public class Terminator {
                 return isLoadedClassAllowlisted(module, loader, className, protectionDomain, classfileBuffer);
             }
         });
+    }
+
+    /**
+     * Checks a hidden or VM-anonymous class before it is defined, because such classes never reach the transformer.
+     * The instrumented APIs in {@link HiddenClassInterceptor} call this with the class that will host the new class.
+     */
+    public static void checkHiddenClass(Class<?> host, byte[] classfileBuffer) {
+        if (HiddenClassInterceptor.isCalledByJdkGenerator()) {
+            return;
+        }
+        isLoadedClassAllowlisted(
+                host.getModule(), host.getClassLoader(), null, host.getProtectionDomain(), classfileBuffer);
     }
 
     /**
